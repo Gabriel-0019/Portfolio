@@ -108,16 +108,33 @@ jobs:
     name: API Docker image (Render)
     needs: [backend]
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
       # Same Dockerfile Render builds; catching a broken image here blocks the deploy (checksPass).
       - run: docker build --tag portfolio-api:ci .
+      # Runs the image like Render does (migrations on startup) against a real database. Without a
+      # reachable database the API retries the connection for over a minute before listening.
       - name: Smoke test the image
         run: |
-          docker run --detach --name api -p 10000:10000 \
-            -e ConnectionStrings__Portfolio="Host=localhost;Database=none" portfolio-api:ci
-          for i in $(seq 1 30); do
-            if curl --silent --fail http://localhost:10000/health/live; then echo; exit 0; fi
+          docker run --detach --name api --network host \
+            -e ConnectionStrings__Portfolio="Host=localhost;Port=5432;Database=portfolio_docker;Username=postgres;Password=ci-only-password" \
+            -e Database__MigrateOnStartup=true \
+            portfolio-api:ci
+          for i in $(seq 1 60); do
+            if curl --silent --fail http://localhost:10000/health/ready; then
+              echo
+              curl --silent --fail --output /dev/null "http://localhost:10000/api/profile?lang=es" && exit 0
+              break
+            fi
             sleep 1
           done
           docker logs api
