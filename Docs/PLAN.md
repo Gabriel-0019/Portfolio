@@ -277,7 +277,7 @@ En desarrollo, Vite hace de proxy de `/api` hacia la API .NET para evitar proble
 | **2. Frontend público** ✅ | Layout, i18n, tema, Inicio, Sobre mí, Proyectos, Detalle, Contacto | Sitio público navegable en EN/ES (completada 2026-11-17) |
 | **3. Admin** ✅ | Identity, login, CRUD de proyectos/experiencia/perfil, subida de imágenes, mensajes | Contenido editable sin tocar código (completada 2026-11-17) |
 | **4. Calidad** ✅ | Tests unitarios/integración/e2e, accesibilidad, rendimiento, SEO | Versión 1.0 lista para publicar (completada 2026-11-17) |
-| **5. Publicación** 🟡 | Elegir hosting, CI/CD, dominio, BD de producción | **Preparación completada (2026-11-17):** paquete único, configuración por variables, health checks, CI en GitHub Actions, guía [DEPLOY.md](DEPLOY.md). **Pendiente:** elegir hosting/dominio, crear el repo en GitHub y el paso de deploy |
+| **5. Publicación** 🟡 | Elegir hosting, CI/CD, dominio, BD de producción | **Preparación completada (2026-11-17):** paquete único, configuración por variables, health checks, CI en GitHub Actions, guía [DEPLOY.md](DEPLOY.md). **2026-11-24:** hosting = Render gratis (Docker, solo API) + Neon; subidas guardadas en PostgreSQL; `render.yaml` con despliegue tras el CI. **Pendiente:** crear el servicio en Render, publicar el frontend y el dominio |
 | **6. Primer proyecto** | Registrar el propio portafolio como caso de estudio; luego el siguiente proyecto | Galería con contenido real |
 
 ---

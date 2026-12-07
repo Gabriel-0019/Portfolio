@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Portfolio.Api.Controllers;
 using Portfolio.Application.Admin.Content;
 using Portfolio.Application.Admin.Projects;
@@ -387,6 +388,26 @@ public sealed class AdminUploadsEndpointTests(PortfolioApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, served.StatusCode);
         Assert.Equal("image/png", served.Content.Headers.ContentType?.MediaType);
         Assert.Equal(TinyPng, await served.Content.ReadAsByteArrayAsync());
+        Assert.Equal("public, max-age=31536000, immutable", served.Headers.CacheControl?.ToString());
+        Assert.Equal("nosniff", served.Headers.GetValues("X-Content-Type-Options").Single());
+
+        // Default provider: the file lives in PostgreSQL, not on disk (hosts without a persistent disk).
+        var fileName = stored.Url["/uploads/".Length..];
+        await factory.WithDbAsync(async db =>
+        {
+            var row = await db.UploadedFiles.SingleAsync(f => f.FileName == fileName);
+            Assert.Equal("image/png", row.ContentType);
+            Assert.Equal(TinyPng.Length, row.Size);
+        });
+        Assert.False(Directory.Exists(factory.UploadsPath) && Directory.EnumerateFiles(factory.UploadsPath).Any());
+    }
+
+    [Fact]
+    public async Task UnknownUpload_Returns404()
+    {
+        var response = await factory.CreateClient().GetAsync($"/uploads/{Guid.NewGuid():N}.png");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

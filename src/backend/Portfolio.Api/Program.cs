@@ -131,13 +131,14 @@ else
     app.UseHsts();
     app.UseHttpsRedirection();
 
-    // Files inside the app folder are wiped by every redeploy.
-    if (string.IsNullOrWhiteSpace(app.Configuration["Storage:RootPath"]))
+    // With disk storage, files inside the app folder are wiped by every redeploy.
+    var storageOptions = app.Services.GetRequiredService<IOptions<FileStorageOptions>>().Value;
+    if (!storageOptions.UsesDatabase && string.IsNullOrWhiteSpace(app.Configuration["Storage:RootPath"]))
     {
         app.Logger.LogWarning(
             "Storage:RootPath is not set: uploads go to {Path}, inside the application folder, and will be lost on redeploy. "
-            + "Point it to persistent storage.",
-            app.Services.GetRequiredService<IOptions<FileStorageOptions>>().Value.RootPath);
+            + "Point it to persistent storage, or use Storage:Provider=Database.",
+            storageOptions.RootPath);
     }
 
     if (app.Services.GetRequiredService<SpaIndexHolder>().Value is null)
@@ -148,19 +149,22 @@ else
 
 app.UseSpaStaticFiles();
 
+// Uploaded files: random names that are never reused, so they can be cached for a long time.
 var storage = app.Services.GetRequiredService<IOptions<FileStorageOptions>>().Value;
-Directory.CreateDirectory(storage.RootPath);
-app.UseStaticFiles(new StaticFileOptions
+if (!storage.UsesDatabase)
 {
-    FileProvider = new PhysicalFileProvider(storage.RootPath),
-    RequestPath = storage.RequestPath,
-    OnPrepareResponse = context =>
+    Directory.CreateDirectory(storage.RootPath);
+    app.UseStaticFiles(new StaticFileOptions
     {
-        // Uploaded names are random and never reused, so they can be cached for a long time.
-        context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-        context.Context.Response.Headers.XContentTypeOptions = "nosniff";
-    },
-});
+        FileProvider = new PhysicalFileProvider(storage.RootPath),
+        RequestPath = storage.RequestPath,
+        OnPrepareResponse = context =>
+        {
+            context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            context.Context.Response.Headers.XContentTypeOptions = "nosniff";
+        },
+    });
+}
 
 app.UseRequestLocalization();
 app.UseRateLimiter();
@@ -168,6 +172,26 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+if (storage.UsesDatabase)
+{
+    app.MapGet($"{storage.RequestPath.TrimEnd('/')}/{{fileName}}", async (
+            string fileName, DatabaseFileStorage files, HttpContext context, CancellationToken cancellationToken) =>
+        {
+            var file = await files.FindAsync(fileName, cancellationToken);
+            if (file is null)
+            {
+                return Results.NotFound();
+            }
+
+            context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(file.Content, file.ContentType, lastModified: file.CreatedAt,
+                entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{file.FileName}\""));
+        })
+        .ExcludeFromDescription();
+}
+
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.MapSpa();

@@ -629,6 +629,32 @@ namespace Portfolio.Infrastructure.Persistence.Migrations
                     b.ToTable("Technologies");
                 });
 
+            modelBuilder.Entity("Portfolio.Domain.Uploads.UploadedFile", b =>
+                {
+                    b.Property<string>("FileName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("FileName");
+
+                    b.ToTable("UploadedFiles");
+                });
+
             modelBuilder.Entity("ProjectTechnology", b =>
                 {
                     b.Property<int>("ProjectsId")

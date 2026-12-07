@@ -1,0 +1,35 @@
+# Render Blueprint: the API as a free Docker web service, next to the Neon database (AWS us-east-2 = Ohio).
+# Secrets (sync: false) are entered in the Render dashboard when the Blueprint is created; never commit them.
+services:
+  - type: web
+    name: portfolio-api
+    runtime: docker
+    plan: free
+    region: ohio
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Deploy only after the GitHub Actions checks on main pass.
+    autoDeployTrigger: checksPass
+    # Liveness only: a database check here would keep the Neon compute awake (free plan hours).
+    healthCheckPath: /health/live
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Render terminates HTTPS; this lets the app see the original https scheme and client IP.
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+      - key: Database__MigrateOnStartup
+        value: "true"
+      # No persistent disk on the free plan: uploads are stored in PostgreSQL.
+      - key: Storage__Provider
+        value: Database
+      # Neon connection WITH pooling (host contains -pooler), .NET format, SSL Mode=Require.
+      - key: ConnectionStrings__Portfolio
+        sync: false
+      # Neon DIRECT connection (no -pooler) used only to apply migrations.
+      - key: ConnectionStrings__PortfolioMigrations
+        sync: false
+      # Public URL of the service, e.g. https://portfolio-api.onrender.com (canonical URLs, sitemap).
+      - key: Site__BaseUrl
+        sync: false

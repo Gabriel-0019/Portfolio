@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Portfolio.Application.Admin.Content;
 using Portfolio.Application.Admin.Projects;
 using Portfolio.Application.Contact;
@@ -49,7 +50,14 @@ public static class DependencyInjection
         services.AddScoped<IAdminExperienceService, AdminExperienceService>();
         services.AddScoped<IAdminProfileService, AdminProfileService>();
         services.AddScoped<IAdminMessageService, AdminMessageService>();
-        services.AddSingleton<IFileStorage, LocalFileStorage>();
+
+        // Uploads: PostgreSQL by default (Storage:Provider=Database), or disk with Storage:Provider=FileSystem.
+        services.AddSingleton<LocalFileStorage>();
+        services.AddScoped<DatabaseFileStorage>();
+        services.AddScoped<IFileStorage>(provider =>
+            provider.GetRequiredService<IOptions<FileStorageOptions>>().Value.UsesDatabase
+                ? provider.GetRequiredService<DatabaseFileStorage>()
+                : provider.GetRequiredService<LocalFileStorage>());
 
         return services;
     }

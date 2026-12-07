@@ -34,11 +34,13 @@
   <!--
     `dotnet publish` produces a single deployable folder: it builds the React app and copies dist/ into
     wwwroot/, which the API serves (see Hosting/SpaHosting.cs).
-    Pass -p:BuildFrontend=false to reuse an existing dist/ (e.g. when CI already built it).
+    Pass -p:BuildFrontend=false to reuse an existing dist/ (e.g. when CI already built it), or
+    -p:IncludeFrontend=false to publish the API alone (e.g. the Render Docker image).
   -->
   <PropertyGroup>
     <FrontendRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\frontend\portfolio-web\'))</FrontendRoot>
-    <BuildFrontend Condition="'$(BuildFrontend)' == ''">true</BuildFrontend>
+    <IncludeFrontend Condition="'$(IncludeFrontend)' == ''">true</IncludeFrontend>
+    <BuildFrontend Condition="'$(BuildFrontend)' == ''">$(IncludeFrontend)</BuildFrontend>
   </PropertyGroup>
 
   <Target Name="BuildFrontendForPublish" BeforeTargets="ComputeFilesToPublish" Condition="'$(BuildFrontend)' == 'true'">
@@ -46,7 +48,7 @@
     <Exec Command="npm run build" WorkingDirectory="$(FrontendRoot)" />
   </Target>
 
-  <Target Name="IncludeFrontendInPublish" AfterTargets="ComputeFilesToPublish">
+  <Target Name="IncludeFrontendInPublish" AfterTargets="ComputeFilesToPublish" Condition="'$(IncludeFrontend)' == 'true'">
     <Error Condition="!Exists('$(FrontendRoot)dist\index.html')" Text="The frontend is not built: $(FrontendRoot)dist\index.html is missing." />
     <ItemGroup>
       <FrontendDistFiles Include="$(FrontendRoot)dist\**" />

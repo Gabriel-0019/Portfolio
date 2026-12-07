@@ -1,0 +1,16 @@
+# Only src/backend is needed to build the API image.
+.git
+.github
+.vs
+.vscode
+**/bin
+**/obj
+**/node_modules
+**/App_Data
+artifacts
+Docs
+src/frontend
+tests
+tools
+**/*.user
+**/appsettings.Development.json

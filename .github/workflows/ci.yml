@@ -104,6 +104,25 @@ jobs:
           path: src/frontend/portfolio-web/playwright-report
           retention-days: 7
 
+  docker:
+    name: API Docker image (Render)
+    needs: [backend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Same Dockerfile Render builds; catching a broken image here blocks the deploy (checksPass).
+      - run: docker build --tag portfolio-api:ci .
+      - name: Smoke test the image
+        run: |
+          docker run --detach --name api -p 10000:10000 \
+            -e ConnectionStrings__Portfolio="Host=localhost;Database=none" portfolio-api:ci
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://localhost:10000/health/live; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
   package:
     name: Deployable package
     needs: [e2e]

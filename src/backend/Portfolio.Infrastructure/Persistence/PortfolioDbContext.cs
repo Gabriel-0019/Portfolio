@@ -7,6 +7,7 @@ using Portfolio.Domain.Experiences;
 using Portfolio.Domain.Profiles;
 using Portfolio.Domain.Projects;
 using Portfolio.Domain.Technologies;
+using Portfolio.Domain.Uploads;
 
 namespace Portfolio.Infrastructure.Persistence;
 
@@ -29,6 +30,7 @@ public sealed class PortfolioDbContext(DbContextOptions<PortfolioDbContext> opti
     public DbSet<Experience> Experiences => Set<Experience>();
     public DbSet<ExperienceTranslation> ExperienceTranslations => Set<ExperienceTranslation>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<UploadedFile> UploadedFiles => Set<UploadedFile>();
 
     /// <summary>Case-insensitive, accent-sensitive ICU collation (see OnModelCreating).</summary>
     public const string CaseInsensitiveCollation = "case_insensitive";

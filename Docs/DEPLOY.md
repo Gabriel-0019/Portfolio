@@ -1,7 +1,7 @@
 # Guía de despliegue
 
-> Estado (2026-11-17): la aplicación está **lista para desplegar en cualquier proveedor**. Falta elegir
-> hosting, base de datos de producción y dominio; cuando se decida, se agrega el paso de deploy al CI.
+> Estado (2026-11-24): hosting elegido = **Render (plan gratuito, Docker) + Neon** (PostgreSQL, AWS us-east-2).
+> De momento se despliega **solo la API**; el frontend se publicará más adelante. Ver la sección 3.R.
 
 ---
 
@@ -39,15 +39,16 @@ ASP.NET Core lee la configuración de variables de entorno usando `__` como sepa
 | `Database__MigrateOnStartup` | Recomendado | `true` | Aplica migraciones al arrancar (crea tablas y datos semilla la primera vez) |
 | `Admin__Email` | Primera vez | `tu@correo.com` | Crea la cuenta admin si no existe |
 | `Admin__Password` | Primera vez | contraseña larga (12+) | Igual. Puede quitarse después: nunca se modifica una cuenta existente |
-| `Storage__RootPath` | ✅ | `/home/data/uploads`, `/var/lib/portfolio/uploads` | Carpeta **persistente** para imágenes y CV subidos |
+| `Storage__Provider` | — | `Database` (por defecto) o `FileSystem` | Dónde se guardan las imágenes y el CV subidos. `Database`: tabla `UploadedFiles` en PostgreSQL (hosting sin disco persistente, como Render gratis). `FileSystem`: en disco |
+| `Storage__RootPath` | Solo `FileSystem` | `/home/data/uploads`, `/var/lib/portfolio/uploads` | Carpeta **persistente** para las subidas en disco |
 | `Site__BaseUrl` | Recomendado | `https://tunombre.dev` | URLs canónicas, Open Graph y sitemap con tu dominio |
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | Detrás de proxy | `true` | Ver el esquema `https` real detrás de App Service, Caddy, nginx… (cookie `Secure`, IP real para el límite de peticiones) |
 | `ASPNETCORE_URLS` | Según hosting | `http://+:8080` | Puerto en el que escucha |
 
 ### Avisos que la app escribe al arrancar en producción
 
-- *Storage:RootPath is not set…*: las subidas se guardarían dentro de la carpeta de la app y **se perderían
-  en cada despliegue**. Configura `Storage__RootPath`.
+- *Storage:RootPath is not set…* (solo con `Storage__Provider=FileSystem`): las subidas se guardarían dentro
+  de la carpeta de la app y **se perderían en cada despliegue**. Configura `Storage__RootPath` o usa `Database`.
 - *The frontend was not found…*: el paquete no tiene `wwwroot/` (se publicó sin frontend).
 - *No XML encryptor configured…* (Data Protection): las claves que firman la cookie de sesión se guardan en
   la tabla `DataProtectionKeys` sin cifrar. Es lo habitual cuando el acceso a la base de datos ya está
@@ -88,7 +89,43 @@ PostgreSQL, las mismas comprobaciones están cubiertas por las pruebas de integr
 
 ## 3. Opciones de hosting
 
-Las tres funcionan con el mismo paquete; cambia cómo se sube y dónde viven las subidas. La base de datos es
+### R. Render, plan gratuito (elegido) — solo la API por ahora
+
+Archivos: [`Dockerfile`](../Dockerfile) (imagen de la API, publicada con `-p:IncludeFrontend=false`),
+[`.dockerignore`](../.dockerignore) y [`render.yaml`](../render.yaml) (*Blueprint*). El CI construye la imagen
+y comprueba que arranca (job *API Docker image*), y Render solo despliega cuando el CI de `main` pasa
+(`autoDeployTrigger: checksPass`).
+
+**Configuración (la haces tú en Render):**
+
+1. Entra en [dashboard.render.com](https://dashboard.render.com) con tu cuenta de GitHub (el plan gratuito no
+   pide tarjeta) y autoriza el acceso al repositorio `Portfolio`.
+2. **New → Blueprint**, elige el repositorio: Render lee `render.yaml` y propone el servicio
+   `portfolio-api` (Docker, plan *Free*, región **Ohio**, junto a Neon us-east-2).
+3. Te pedirá los valores marcados como secretos:
+   - `ConnectionStrings__Portfolio`: la cadena de Neon **con *pooling***, formato .NET, `SSL Mode=Require`.
+   - `ConnectionStrings__PortfolioMigrations`: la cadena **directa** (sin `-pooler`).
+   - `Site__BaseUrl`: la URL que te asigne Render, p. ej. `https://portfolio-api.onrender.com`
+     (puedes dejarlo vacío en la primera creación y completarlo después).
+4. Al desplegar, la API aplica las migraciones pendientes en Neon (con la cadena directa) y arranca.
+   Tu cuenta admin ya existe en Neon, así que no hacen falta `Admin__Email`/`Admin__Password`.
+
+**Comprobar:** `https://<tu-servicio>.onrender.com/health/ready` → `Healthy` y
+`/api/profile?lang=es` → tu perfil.
+
+**Límites del plan gratuito:**
+- El servicio se **suspende tras 15 minutos sin tráfico** y la siguiente petición tarda ~1 minuto en responder.
+- Sin disco persistente: por eso las subidas se guardan en PostgreSQL (`Storage__Provider=Database`).
+  Ocupan espacio de Neon (plan gratuito ~0,5 GB): optimiza imágenes antes de subirlas.
+- El *health check* usa `/health/live` (no consulta la base) para no mantener despierto el cómputo de Neon.
+
+**Pendiente cuando se publique el frontend:** decidir si lo sirve esta misma API (lo más simple: incluirlo en
+la imagen, mismo dominio, sin cambios de CORS ni de cookies) o un hosting estático aparte (requiere CORS y
+cambiar la cookie de sesión a `SameSite=None`).
+
+### Otras opciones
+
+Funcionan con el mismo paquete; cambia cómo se sube y dónde viven las subidas. La base de datos es
 PostgreSQL en **Neon** (sección anterior) en cualquiera de ellas.
 
 ### A. Azure App Service (Linux) — la más integrada

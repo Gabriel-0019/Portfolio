@@ -140,8 +140,15 @@ replace it, set them and then delete the existing row from `AspNetUsers` so it i
   dotnet user-secrets set "Admin:Password" "<a long password>" --project src/backend/Portfolio.Api
   ```
 
-Uploaded files are stored in `src/backend/Portfolio.Api/App_Data/uploads` (git-ignored) and served
-at `/uploads/...`. Change it with `Storage:RootPath`.
+Uploaded images and PDFs are stored in PostgreSQL (table `UploadedFiles`) and served at `/uploads/...`,
+so hosts without a persistent disk work. Set `Storage:Provider=FileSystem` (and `Storage:RootPath`) to keep
+them on disk instead.
+
+## Deployment
+
+The API is deployed to **Render** (free plan, Docker) with **Neon** as the database: see the `Dockerfile`,
+`render.yaml` and [Docs/DEPLOY.md](Docs/DEPLOY.md). The image contains the API only
+(`dotnet publish -p:IncludeFrontend=false`); the frontend will be published later.
 
 ## Tests and quality
 
